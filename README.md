@@ -1,59 +1,88 @@
-# Mind & Body Nutrition AI
-Your body and mood tell us what you should eat. 
+# Mind & Body Nutrition AI 🧠🍏
 
-**Mind & Body Nutrition AI** is a smart AI health assistant that analyzes user-reported physical symptoms and mood to detect possible nutritional deficiencies, recommend healing foods, and suggest a simple daily meal plan. It is built for the **Food & Health vertical**.
+> **"Your body and mood tell us what you should eat."**
 
-## AI Decision Logic (Google Gemini)
-The reasoning engine maps user input using the **Google Gemini API**. 
-When a user selects combinations of physical symptoms (e.g., tiredness, hair fall) and emotional states (e.g., stressed, apathetic), the application cross-references these with known nutritional pathways. For instance, "tiredness + stress" often correlates with Vitamin B12 and Magnesium deficiencies.
+**Mind & Body Nutrition AI** is a comprehensive Health-Tech SaaS prototype that analyzes physical symptoms and emotional states to detect metabolic and nutritional gaps. Using **Google Gemini API**, it provides deeply personalized dietary prescriptions, health tracking, and an interactive AI consulting experience.
 
-The backend structures the prompt specifically so the AI generates typed JSON schemas, answering strictly with three data points strictly:
-- `deficiencies`: A list of what is likely missing in their diet.
-- `foods`: High-yield whole foods to replenish those deficiencies.
-- `mealPlan`: A daily menu optimized.
+---
 
-## Architecture & Tech Stack
-- **Frontend**: React, Vite, Tailwind CSS v4 (Modern UI: Soft greens/blues, responsive formatting)
-- **Backend**: Node.js, Express, `@google/genai`
-- **Deployment**: Google Cloud Run (Containerized via multi-stage Dockerfile)
+## 🚀 Key Features (SaaS Prototype)
 
-## Running Locally
+1. **Precision AI Health Scan**: Select from physical somatic markers (e.g., hair fall, fatigue) and neurological states (e.g., anxiety, brain fog). The Gemini engine maps these symptoms to specific nutritional deficiencies, explaining *why* they are happening.
+2. **Biological Profiling**: Configure your Age, Gender, and Dietary Constraints (Vegan, Keto, Gluten-Free). The AI will strictly respect these parameters when building your meal plans!
+3. **Health Score Dashboard**: The application calculates a `0-100` health score based on the severity of your reported symptoms. It plots your progress historically using a live **Recharts** graph.
+4. **AI Weekly Reporting**: An intelligent summary engine analyzes your recent scan data to generate an automated "Weekly Health Progress Report".
+5. **Conversational AI Assistant**: Jump into an interactive chat interface explicitly pre-loaded with context from your latest AI meal plan. Ask it to swap ingredients, explain specific macros, or tailor a snack to your exact needs.
 
-1. Setup the backend
-   ```bash
-   cd backend
-   npm install
-   ```
+---
 
-2. Add your Gemini API Key
-   - Create a file named `.env` in the `backend/` folder.
-   - Insert: `GEMINI_API_KEY=your-api-key-here`
+## 🤖 The AI Architecture (Google Gemini)
 
-3. Setup the frontend
-   ```bash
-   cd frontend
-   npm install
-   ```
+The reasoning engine runs on **Gemini 2.5 Flash**, orchestrated by a Node.js/Express backend exposing three distinct endpoints:
 
-4. Run the Dev Servers
-   - In terminal 1 (Backend): `cd backend && npm run dev` (Runs on 8080)
-   - In terminal 2 (Frontend): `cd frontend && npm run dev` (Runs on 5173 or similar, with Vite proxying if configured)
+- **`POST /api/analyze`**: A high-constraint JSON schema prompt. Forces the AI to return exact arrays mapping deficiencies to symptoms (`{ "nutrient": "...", "cause": "..." }`) and perfectly structured `{ breakfast, lunch, dinner }` UI cards.
+- **`POST /api/chat`**: A contextual conversational route that is injected with the user's `Profile` object and their `latestMealPlan` string logic, acting as an expert assistant.
+- **`POST /api/weekly-report`**: A summarization endpoint that ingests historical `localStorage` array data to generate synthesized weekly insights.
 
-## Cloud Run Deployment Steps
-This project uses a single Docker image (Multi-stage build) designed for Google Cloud Run on `PORT 8080`.
+---
 
-1. Authenticate with Google Cloud CLI:
-   `gcloud auth login`
-2. Set your Google Cloud Project:
-   `gcloud config set project [YOUR_PROJECT_ID]`
-3. Build and submit the Docker image:
-   `gcloud builds submit --tag gcr.io/[YOUR_PROJECT_ID]/mind-body-nutrition-ai`
-4. Deploy to Cloud Run:
-   ```bash
-   gcloud run deploy mind-body-nutrition-ai \
-     --image gcr.io/[YOUR_PROJECT_ID]/mind-body-nutrition-ai \
-     --platform managed \
-     --region us-central1 \
-     --allow-unauthenticated \
-     --set-env-vars GEMINI_API_KEY="your-api-key-here"
-   ```
+## 🛠 Tech Stack
+
+**Frontend**
+- **React.js & Vite**
+- **React Router v6** (Multi-view SPA architecture)
+- **Tailwind CSS v4** (Modern health-tech styling with soft gradients and glass-morphism panels)
+- **Framer Motion** (AI "thinking" visualizers and staggered JSON data reveals)
+- **Recharts** (Live plotting of Health Scores)
+
+**Backend**
+- **Node.js & Express 5.0**
+- **@google/genai SDK**
+- **Dotenv & CORS**
+
+---
+
+## 💻 Running Locally
+
+### 1. Backend Setup
+Navigate to the backend folder and install the Express dependencies:
+```bash
+cd backend
+npm install
+```
+Create a `.env` file inside `/backend` and add your Gemini API Key:
+```env
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+```
+Start the backend server (Runs on `http://localhost:8080`):
+```bash
+npm run dev
+```
+
+### 2. Frontend Setup
+Open a new terminal, navigate to the frontend folder, and install dependencies:
+```bash
+cd frontend
+npm install
+```
+Start the Vite development server (Proxies `/api` requests to the backend natively):
+```bash
+npm run dev
+```
+
+**Open your browser to `http://localhost:5173` to experience Mind & Body Nutrition AI.**
+
+---
+
+## ☁️ Google Cloud Run Deployment
+
+This repository includes a multi-stage `Dockerfile` capable of building the React frontend and serving it statically through the Node.js backend. 
+
+Deploy directly to Google Cloud Run by passing your Gemini API Key as an environment variable:
+```bash
+gcloud run deploy mind-body-nutrition-ai \
+  --source . \
+  --allow-unauthenticated \
+  --region us-central1 \
+  --set-env-vars="GEMINI_API_KEY=your_key_here"
+```
