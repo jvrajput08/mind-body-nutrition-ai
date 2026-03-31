@@ -19,6 +19,9 @@ export default function SymptomToggles({ selected, onChange }) {
       {SYMPTOMS.map((s) => (
         <button
           key={s}
+          role="switch"
+          aria-pressed={selected.includes(s)}
+          aria-label={`Toggle ${s}`}
           onClick={(e) => {
             e.preventDefault();
             toggleSymptom(s);

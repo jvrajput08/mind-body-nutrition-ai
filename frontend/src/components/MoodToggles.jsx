@@ -19,6 +19,9 @@ export default function MoodToggles({ selected, onChange }) {
       {MOODS.map((m) => (
         <button
           key={m}
+          role="switch"
+          aria-pressed={selected.includes(m)}
+          aria-label={`Toggle ${m}`}
           onClick={(e) => {
             e.preventDefault();
             toggleMood(m);

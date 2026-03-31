@@ -1,128 +1,149 @@
+/**
+ * @file server.js
+ * @description Express server for Mind & Body Nutrition AI. 
+ * Orchestrates Google Gemini AI reasoning for nutritional analysis and chat.
+ */
+
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const { GoogleGenAI } = require('@google/genai');
 const path = require('path');
 
+// Load environment variables
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 8080;
 
+// Middleware
 app.use(cors());
 app.use(express.json());
 
+// Serve static frontend files from 'public' directory
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Initialize Google Gemini AI SDK
+// Authentication happens via the GEMINI_API_KEY environment variable.
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-// 1. Core Analysis Endpoint
+/**
+ * @route POST /api/analyze
+ * @description Performs deep nutritional analysis using Gemini 2.5 Flash.
+ * @param {Array} symptoms - List of somatic symptoms.
+ * @param {Array} mood - List of mental states.
+ * @param {Object} profile - User's biological baseline (age, diet, etc).
+ */
 app.post('/api/analyze', async (req, res) => {
   try {
     const { symptoms = [], mood = [], profile = {} } = req.body;
     
-    if (!symptoms.length && !mood.length) {
-      return res.status(400).json({ error: 'Symptoms or mood are required' });
+    // Security: Validate inputs are arrays to prevent prototype pollution or invalid mapping
+    if (!Array.isArray(symptoms) || !Array.isArray(mood)) {
+      return res.status(400).json({ error: 'Invalid data format.' });
     }
 
-    const prompt = `
-User Profile: Age: ${profile.age || 'Unknown'}, Gender: ${profile.gender || 'Unknown'}, Diet Preference: ${profile.diet || 'None'}
-User symptoms: ${symptoms.join(', ') || 'None'}
-User mood: ${mood.join(', ') || 'None'}
+    if (!symptoms.length && !mood.length) {
+      return res.status(400).json({ error: 'At least one symptom or mood is required for analysis.' });
+    }
 
-Act as an expert functional nutrition AI consultant.
-Based on the profile constraints (especially Diet Preference), predict possible nutritional deficiencies driving these symptoms and moods. 
-Suggest healing foods with their portions, and provide a structured daily meal plan.
-Return ONLY a valid JSON object matching this exact schema:
+    // High-precision prompt for Gemini
+    const prompt = `
+Context: Expert Functional Nutrition Consultant.
+User: ${profile.age || 'Unknown'}yo ${profile.gender || 'Person'}, Diet: ${profile.diet || 'Standard'}.
+Inputs: Symptoms (${symptoms.join(', ')}), Mood (${mood.join(', ')}).
+
+Task: Analyze metabolic links between symptoms/mood and identify likely nutritional deficiencies.
+Constraints: Strictly follow the User's Diet Preference in todos.
+Output: Valid JSON matching this schema:
 {
-  "healthExplanation": "A 2-3 sentence empathetic summary explaining the biological connection between their mood, symptoms, and potential dietary gaps.",
-  "possibleDeficiencies": [
-    { "nutrient": "Name of vitamin/mineral", "cause": "Why this causes their specific symptoms" }
-  ],
-  "recommendedFoods": [
-    { "food": "Name of food", "benefit": "Specific benefit for their symptoms", "portion": "Suggested daily portion" }
-  ],
-  "mealPlan": {
-    "breakfast": "Detailed breakfast string",
-    "lunch": "Detailed lunch string",
-    "dinner": "Detailed dinner string"
-  }
+  "healthExplanation": "2-sentence empathetic clinical summary.",
+  "possibleDeficiencies": [{ "nutrient": "string", "cause": "string" }],
+  "recommendedFoods": [{ "food": "string", "benefit": "string", "portion": "string" }],
+  "mealPlan": { "breakfast": "string", "lunch": "string", "dinner": "string" }
 }
 `;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt,
-      config: { responseMimeType: "application/json" }
+      model: 'gemini-1.5-flash',
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json" }
     });
 
-    res.json(JSON.parse(response.text));
+    const result = JSON.parse(response.response.text());
+    res.json(result);
   } catch (error) {
-    console.error('Error analyzing via Gemini:', error);
-    res.status(500).json({ error: 'Failed to analyze data.' });
+    console.error('Gemini Analysis Error:', error);
+    res.status(500).json({ error: 'The AI engine encountered an error. Please try again in a few moments.' });
   }
 });
 
-// 2. Weekly Health Report Endpoint
+/**
+ * @route POST /api/weekly-report
+ * @description Aggregates historical scan data into a synthesized progress report.
+ */
 app.post('/api/weekly-report', async (req, res) => {
   try {
-    const { history, profile } = req.body;
-    if (!history || history.length === 0) return res.json({ report: "Not enough data for a weekly summary yet." });
+    const { history = [], profile = {} } = req.body;
+    if (!history.length) return res.json({ report: "Generate at least one health scan to unlock your weekly report." });
 
-    const summaryData = history.slice(-5).map(h => `Date: ${h.shortDate}, Score: ${h.score}, Symptoms: ${h.symptoms.join(',')}, Mood: ${h.mood.join(',')}`).join('\\n');
+    const summaryData = history.slice(-5).map(h => 
+      `[${h.shortDate}: Score ${h.score}, Signs: ${h.symptoms.join(',')}]`
+    ).join(' | ');
 
-    const prompt = `
-User Profile: ${JSON.stringify(profile)}
-Recent scan history:
-${summaryData}
+    const prompt = `Summarize this user's nutrition progress. Profile: ${profile.diet}. History: ${summaryData}. Provide 3 short sentences of insight and one dietary tip. Keep it encouraging and scientific.`;
 
-Act as an expert nutritionist. Write a single-paragraph (about 4 sentences) Weekly Health Report summarizing their progress or recurring issues, and provide one overarching dietary tip. Format it clearly using plain text with maybe a line break.
-`;
-    // Text response
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt
+      model: 'gemini-1.5-flash',
+      contents: [{ role: 'user', parts: [{ text: prompt }] }]
     });
 
-    res.json({ report: response.text });
+    res.json({ report: response.response.text() });
   } catch (error) {
-    console.error('Weekly report error:', error);
-    res.status(500).json({ error: 'Failed to generate report.' });
+    console.error('Weekly Report Error:', error);
+    res.status(500).json({ error: 'Failed to generate summary.' });
   }
 });
 
-// 3. Chat Assistant Endpoint
+/**
+ * @route POST /api/chat
+ * @description Provides contextual, empathetic follow-up advice for meal plans.
+ */
 app.post('/api/chat', async (req, res) => {
   try {
-    const { message, profile, currentPlanContext } = req.body;
+    const { message, profile = {}, currentPlanContext = "" } = req.body;
     
+    if (!message) return res.status(400).json({ error: 'Message is required.' });
+
     const prompt = `
-You are Mind & Body Nutrition AI, an empathetic, expert nutrition assistant.
-User Profile: Age ${profile.age}, Diet ${profile.diet}.
-Context: The user recently got a meal plan recommending: ${currentPlanContext || 'None'}.
+System: You are the Mind & Body AI assistant.
+User Profile: Age ${profile.age || 'N/A'}, Diet ${profile.diet || 'N/A'}.
+Active Context: Current Meal Plan: ${currentPlanContext}.
+User Question: "${message}"
 
-The user asks: "${message}"
-
-Answer clearly, concisely, and practically.
+Response: Empathetic, expert, and practical. Keep it under 100 words.
 `;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt
+      model: 'gemini-1.5-flash',
+      contents: [{ role: 'user', parts: [{ text: prompt }] }]
     });
 
-    res.json({ reply: response.text });
+    res.json({ reply: response.response.text() });
   } catch (error) {
-    console.error('Chat error:', error);
-    res.status(500).json({ error: 'Failed to communicate with AI chat.' });
+    console.error('Chat AI Error:', error);
+    res.status(500).json({ error: 'Interactive assistant is currently offline. Please try again soon.' });
   }
 });
 
-// Fallback to React index
+/**
+ * SPA Fallback
+ * Ensures that deep-linked React routes (like /chat or /profile) load correctly on refresh.
+ */
 app.get(/.*/, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 app.listen(PORT, () => {
-  console.log(`Server listening on port ${PORT}`);
+  console.log(`[Nutrition AI] Server operational on port ${PORT}`);
 });
